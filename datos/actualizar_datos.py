@@ -109,10 +109,18 @@ def a_feature(local, de_turno):
 
 
 def main():
-    print("Descargando locales...")
-    locales = [x for x in descargar_json(URL_LOCALES) if x.get("fk_region") == REGION_RM]
-    print("Descargando turnos de hoy...")
-    turnos = [x for x in descargar_json(URL_TURNOS) if x.get("fk_region") == REGION_RM]
+    try:
+        print("Descargando locales...")
+        locales = [x for x in descargar_json(URL_LOCALES) if x.get("fk_region") == REGION_RM]
+        print("Descargando turnos de hoy...")
+        turnos = [x for x in descargar_json(URL_TURNOS) if x.get("fk_region") == REGION_RM]
+    except Exception as error:
+        # Si la API no responde (caída, o bloquea servidores fuera de Chile),
+        # se mantienen los últimos datos guardados para que el sitio igual se publique.
+        if (CARPETA_SALIDA / "farmacias.geojson").exists():
+            print(f"::warning::No se pudo descargar ({error}). Se mantienen los datos anteriores.")
+            return
+        raise
 
     ids_turno = {x["local_id"] for x in turnos}
     features, vistos = [], set()
