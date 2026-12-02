@@ -2,10 +2,15 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Farmacias de Santiago · Mapa de turnos y horarios</title>
   <meta name="description" content="Mapa interactivo de las farmacias de la Región Metropolitana: cadenas, horarios y farmacias de turno, con datos abiertos del MINSAL.">
-  <meta name="theme-color" content="#1f2328">
+  <meta name="theme-color" content="#0e1014">
+
+  <!-- Tipografías (Google Fonts, gratis): una condensada para títulos y otra para texto -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 
   <!-- MapLibre GL: librería de mapas gratuita (no necesita API key) -->
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -14,66 +19,76 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- ============ ENCABEZADO ============ -->
-  <header class="barra">
-    <div>
-      <h1>Farmacias de Santiago</h1>
-      <p class="subtitulo">Cadenas, horarios y turnos en la Región Metropolitana</p>
+  <!-- ============ 1. ENCABEZADO ============ -->
+  <header class="encabezado">
+    <div class="marca">
+      <span class="sigla">RM</span>
+      <div>
+        <h1>Farmacias de turno y horarios</h1>
+        <p>Región Metropolitana · datos abiertos MINSAL</p>
+      </div>
     </div>
-    <nav>
-      <button class="boton-barra activo" data-panel="panel-explorar">Explorar</button>
-      <button class="boton-barra" data-panel="panel-info">Información</button>
+    <nav class="acciones">
+      <button class="icono activo" data-panel="panel-filtros" aria-label="Filtros y búsqueda" title="Filtros y búsqueda">
+        <svg viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+      </button>
+      <button class="icono" data-panel="panel-info" aria-label="Información" title="Información">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+      </button>
     </nav>
   </header>
 
-  <main>
-    <!-- ============ PANEL LATERAL: EXPLORAR ============ -->
-    <aside id="panel-explorar" class="panel visible">
-      <section>
+  <!-- ============ 2. BARRA DE CIFRAS (lo que se ve en el mapa) ============ -->
+  <section class="cifras" aria-live="polite">
+    <span class="cifra-total"><strong id="contador">0</strong> farmacias en el mapa</span>
+    <span id="cifras-cadenas" class="cifras-cadenas"></span>
+    <span class="cifra-turno"><span class="anillo"></span><strong id="contador-turno">0</strong> de turno</span>
+  </section>
+
+  <!-- ============ 3. MAPA + PANELES FLOTANTES ============ -->
+  <main class="zona-mapa">
+    <div id="mapa"></div>
+
+    <!-- Panel de filtros -->
+    <aside id="panel-filtros" class="flotante visible">
+      <div class="campo">
         <label class="etiqueta" for="buscador">Buscar</label>
         <input id="buscador" type="search" placeholder="Nombre, comuna o dirección…" autocomplete="off">
-      </section>
+      </div>
 
-      <section>
+      <div class="campo">
         <div class="fila-titulo">
           <span class="etiqueta">Cadena</span>
           <button class="enlace" id="limpiar-cadenas">Todas</button>
         </div>
         <div id="filtro-cadenas" class="chips"></div>
-      </section>
+      </div>
 
-      <section>
+      <div class="campo">
         <label class="etiqueta" for="filtro-comuna">Comuna</label>
         <select id="filtro-comuna"><option value="">Todas las comunas</option></select>
-      </section>
+      </div>
 
-      <section class="interruptores">
-        <label><input type="checkbox" id="solo-turno"> Solo farmacias de turno hoy</label>
-        <label><input type="checkbox" id="solo-abiertas"> Solo abiertas ahora</label>
-      </section>
+      <div class="campo interruptores">
+        <label class="interruptor"><input type="checkbox" id="solo-turno"><span></span> Solo de turno hoy</label>
+        <label class="interruptor"><input type="checkbox" id="solo-abiertas"><span></span> Solo abiertas ahora</label>
+      </div>
 
-      <section>
+      <div class="campo">
         <div class="fila-titulo">
           <span class="etiqueta">Radio de búsqueda</span>
           <button class="enlace" id="quitar-radio" hidden>Quitar</button>
         </div>
-        <button id="activar-radio" class="boton-secundario">Elegir un punto en el mapa</button>
+        <button id="activar-radio" class="boton-linea">Elegir un punto en el mapa</button>
         <div class="fila-radio">
           <input id="radio-metros" type="range" min="250" max="3000" step="250" value="1000">
           <span id="radio-texto">1.000 m</span>
         </div>
-      </section>
-
-      <section class="lista-contenedor">
-        <div class="fila-titulo">
-          <span class="etiqueta"><span id="contador">0</span> farmacias en el mapa</span>
-        </div>
-        <ul id="lista"></ul>
-      </section>
+      </div>
     </aside>
 
-    <!-- ============ PANEL LATERAL: INFORMACIÓN ============ -->
-    <aside id="panel-info" class="panel">
+    <!-- Panel de información -->
+    <aside id="panel-info" class="flotante">
       <h2>Sobre este mapa</h2>
       <dl class="datos-meta">
         <dt>Actualizado</dt><dd id="meta-fecha">—</dd>
@@ -83,27 +98,43 @@
       </dl>
       <h3>Leyenda</h3>
       <ul id="leyenda" class="leyenda"></ul>
-      <p class="nota">Los puntos con borde negro grueso son <strong>farmacias de turno hoy</strong>.</p>
+      <p class="nota"><span class="anillo"></span> Anillo amarillo: farmacia <strong>de turno hoy</strong>.</p>
       <h3>Fuente</h3>
-      <p class="nota">Datos abiertos del Ministerio de Salud (API pública de farmacias,
-        midas.minsal.cl).
-        Los horarios son los informados para el día de hoy. Confirma por teléfono antes de ir.</p>
+      <p class="nota">Datos abiertos del Ministerio de Salud (API pública de farmacias, midas.minsal.cl).
+        Los horarios son los informados para hoy: confirma por teléfono antes de ir.</p>
       <p class="nota">Mapa base © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>,
         © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
     </aside>
 
-    <!-- ============ MAPA ============ -->
-    <div id="mapa"></div>
-
-    <!-- Ficha de la farmacia seleccionada -->
-    <article id="ficha" class="tarjeta" hidden></article>
-
-    <!-- Gráfico: farmacias por cadena en la vista actual -->
-    <section id="grafico" class="tarjeta">
-      <h3>Por cadena en esta vista</h3>
-      <div id="barras"></div>
-    </section>
+    <div id="aviso-radio" class="aviso" hidden>Haz clic en el mapa para elegir el centro</div>
   </main>
+
+  <!-- ============ 4. PANEL INFERIOR CON PESTAÑAS ============ -->
+  <section id="panel-inferior" class="panel-inferior">
+    <div class="pestanas" role="tablist">
+      <button class="pestana activa" role="tab" data-pestana="pestana-lista">Lista</button>
+      <button class="pestana" role="tab" data-pestana="pestana-detalle">Detalle</button>
+      <button class="pestana" role="tab" data-pestana="pestana-grafico">Por cadena</button>
+      <button id="plegar" class="plegar" aria-label="Contraer o expandir panel" title="Contraer / expandir">
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+
+    <div id="pestana-lista" class="contenido-pestana visible">
+      <ul id="lista" class="lista"></ul>
+    </div>
+
+    <div id="pestana-detalle" class="contenido-pestana">
+      <div id="ficha" class="ficha">
+        <p class="vacio">Selecciona una farmacia en el mapa o en la lista para ver su detalle.</p>
+      </div>
+    </div>
+
+    <div id="pestana-grafico" class="contenido-pestana">
+      <p class="nota">Farmacias por cadena dentro de la vista actual del mapa.</p>
+      <div id="barras" class="barras"></div>
+    </div>
+  </section>
 
   <script src="app.js"></script>
 </body>

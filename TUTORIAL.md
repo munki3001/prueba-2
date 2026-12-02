@@ -113,8 +113,9 @@ aparece como "�u�oa". Siempre revisa los caracteres especiales de tus datos.
 
 ### 2a. `index.html`: la estructura
 
-Define las partes de la pantalla: encabezado, panel lateral (buscador, filtros, lista),
-el `<div id="mapa">` donde va el mapa y las tarjetas flotantes (ficha y gráfico).
+Define las partes de la pantalla, de arriba hacia abajo: el encabezado, la **barra de cifras**
+(cuántas farmacias de cada cadena hay en la vista), el `<div id="mapa">` con los paneles flotantes
+de filtros e información, y el **panel inferior con pestañas** (Lista, Detalle, Por cadena).
 En el `<head>` se carga MapLibre desde internet (un CDN):
 
 ```html
@@ -124,8 +125,11 @@ En el `<head>` se carga MapLibre desde internet (un CDN):
 
 ### 2b. `style.css`: el diseño
 
-Al principio están las **variables** (`--fondo-barra`, `--acento`, `--ancho-panel`). Si cambias
-los colores ahí, cambian en toda la página. Al final hay una regla `@media` que reordena todo en celulares.
+Al principio están las **variables** (`--fondo`, `--superficie`, `--acento`, `--alto-panel`). Si
+cambias los colores ahí, cambian en toda la página. El aspecto "tipo NYC" sale de tres decisiones
+de diseño, no de la librería del mapa: **tema oscuro**, una **tipografía condensada en mayúsculas**
+para títulos y cifras (Barlow Condensed, de Google Fonts) y **colores vivos** con un efecto de brillo.
+Al final hay una regla `@media` que reordena todo en celulares.
 
 ### 2c. `app.js`: el mapa y la lógica
 
@@ -135,7 +139,7 @@ Está dividido en secciones numeradas. Las ideas importantes:
 ```js
 const mapa = new maplibregl.Map({
   container: "mapa",
-  style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   center: [-70.6483, -33.4569],
   zoom: 11,
 });
@@ -155,8 +159,12 @@ mapa.addLayer({
 los filtros elegidos y le pasa el resultado al mapa con `setData`. Con unos pocos miles de puntos
 esto es instantáneo.
 
-**4. Lista y gráfico de "lo que se ve".** Cada vez que mueves el mapa (`moveend`), se calculan las
-farmacias dentro de la pantalla (`mapa.getBounds().contains(...)`) y se redibujan la lista y las barras.
+**3b. El efecto de brillo** es un truco simple: una segunda capa con los mismos puntos, más
+grandes, difuminados (`circle-blur: 1`) y semitransparentes, dibujada *debajo* de los puntos reales.
+
+**4. Cifras, lista y gráfico de "lo que se ve".** Cada vez que mueves el mapa (`moveend`), se calculan las
+farmacias dentro de la pantalla (`mapa.getBounds().contains(...)`) y se redibujan la barra de cifras,
+la lista y las barras.
 
 **5. Herramienta de radio.** Al hacer clic en el mapa se guarda el centro, se dibuja un círculo y
 se filtran las farmacias cuya **distancia haversine** al centro es menor al radio. Es el mismo
@@ -204,8 +212,8 @@ Así funciona el mapa de Nueva York: nadie lo actualiza a mano.
 Ordenados de más fácil a más difícil:
 
 1. **Cambia los colores** en el objeto `COLORES` de `app.js` y el color `--acento` de `style.css`.
-2. **Cambia el mapa base** por uno oscuro:
-   `https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json`
+2. **Cambia el mapa base** por uno claro:
+   `https://basemaps.cartocdn.com/gl/positron-gl-style/style.json`
 3. **Agrega una cadena** (por ejemplo "Knop") en `CADENAS` del script de Python y en `COLORES` de `app.js`.
 4. **Agrega un mapa de calor** con una capa `type: "heatmap"` sobre la misma fuente (revisa la
    documentación de MapLibre).

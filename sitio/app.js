@@ -7,15 +7,17 @@
    ===================================================================== */
 
 // ---------- 1. Configuración ----------
+// Colores vivos para que resalten sobre el mapa oscuro
 const COLORES = {
-  "Cruz Verde": "#009E73",
-  "Ahumada": "#0072B2",
-  "Salcobrand": "#D55E00",
-  "Dr. Simi": "#CC79A7",
-  "Independiente / otra": "#8C8C8C",
+  "Cruz Verde": "#2ed3a0",
+  "Ahumada": "#4ea8ff",
+  "Salcobrand": "#ff8a3d",
+  "Dr. Simi": "#f26bc4",
+  "Independiente / otra": "#a3aab5",
 };
+const AMARILLO = "#ffd23f"; // farmacias de turno y elementos activos
 const CADENAS = Object.keys(COLORES);
-const MAX_LISTA = 150; // cuántas farmacias mostrar en la lista lateral
+const MAX_LISTA = 150; // cuántas farmacias mostrar en la lista
 
 // Estado de los filtros: todo lo que la persona puede cambiar
 const filtros = {
@@ -34,8 +36,8 @@ let esperandoPunto = false;
 // ---------- 2. Crear el mapa ----------
 const mapa = new maplibregl.Map({
   container: "mapa",
-  // Mapa base gratuito de CARTO (no requiere API key)
-  style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  // Mapa base oscuro y gratuito de CARTO (no requiere API key)
+  style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   center: [-70.6483, -33.4569], // Santiago
   zoom: 11,
 });
@@ -61,28 +63,45 @@ mapa.on("load", async () => {
   // Capa del círculo de búsqueda
   mapa.addLayer({
     id: "radio-relleno", type: "fill", source: "radio",
-    paint: { "fill-color": "#0b6e4f", "fill-opacity": 0.08 },
+    paint: { "fill-color": AMARILLO, "fill-opacity": 0.06 },
   });
   mapa.addLayer({
     id: "radio-borde", type: "line", source: "radio",
-    paint: { "line-color": "#0b6e4f", "line-width": 2, "line-dasharray": [2, 2] },
+    paint: { "line-color": AMARILLO, "line-width": 1.5, "line-dasharray": [2, 2] },
   });
 
-  // Capa de puntos: el color depende de la cadena ("match" = como un switch)
+  // El color depende de la cadena ("match" funciona como un switch)
+  const colorPorCadena = ["match", ["get", "cadena"], ...CADENAS.flatMap((c) => [c, COLORES[c]]), "#a3aab5"];
+
+  // Capa de "brillo": el mismo punto, más grande y difuminado, debajo del punto real
+  mapa.addLayer({
+    id: "farmacias-brillo",
+    type: "circle",
+    source: "farmacias",
+    paint: {
+      "circle-color": colorPorCadena,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 15, 18],
+      "circle-blur": 1,
+      "circle-opacity": 0.45,
+    },
+  });
+
+  // Capa de puntos
   mapa.addLayer({
     id: "farmacias-puntos",
     type: "circle",
     source: "farmacias",
     paint: {
-      "circle-color": ["match", ["get", "cadena"], ...CADENAS.flatMap((c) => [c, COLORES[c]]), "#8C8C8C"],
+      "circle-color": colorPorCadena,
       // Más grandes al acercarse; las de turno, un poco más grandes
       "circle-radius": [
         "interpolate", ["linear"], ["zoom"],
-        9, ["case", ["get", "de_turno"], 5, 3],
-        15, ["case", ["get", "de_turno"], 11, 7],
+        9, ["case", ["get", "de_turno"], 4.5, 2.5],
+        15, ["case", ["get", "de_turno"], 10, 6.5],
       ],
-      "circle-stroke-color": ["case", ["get", "de_turno"], "#111111", "#ffffff"],
-      "circle-stroke-width": ["case", ["get", "de_turno"], 2.5, 1],
+      // Las de turno llevan un anillo amarillo
+      "circle-stroke-color": ["case", ["get", "de_turno"], AMARILLO, "rgba(0,0,0,0.6)"],
+      "circle-stroke-width": ["case", ["get", "de_turno"], 2.5, 0.5],
     },
   });
 
@@ -90,8 +109,8 @@ mapa.on("load", async () => {
   mapa.addLayer({
     id: "seleccion", type: "circle", source: "farmacias",
     filter: ["==", ["get", "id"], ""],
-    paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)",
-             "circle-stroke-color": "#111", "circle-stroke-width": 3 },
+    paint: { "circle-radius": 15, "circle-color": "rgba(0,0,0,0)",
+             "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 },
   });
 
   armarControles(meta);
@@ -118,10 +137,11 @@ function aplicarFiltros() {
   actualizarVista();
 }
 
-// Lista lateral y gráfico: solo lo que se ve en pantalla
+// Cifras, lista y gráfico: solo lo que se ve en pantalla
 function actualizarVista() {
   const limites = mapa.getBounds();
   const visibles = filtradas.filter((f) => limites.contains(f.geometry.coordinates));
+  dibujarCifras(visibles);
   dibujarLista(visibles);
   dibujarGrafico(visibles);
 }
@@ -139,6 +159,7 @@ mapa.on("click", (e) => {
   if (!esperandoPunto) return;
   esperandoPunto = false;
   mapa.getCanvas().style.cursor = "";
+  document.getElementById("aviso-radio").hidden = true;
   document.getElementById("activar-radio").classList.remove("esperando");
   document.getElementById("activar-radio").textContent = "Elegir otro punto";
   document.getElementById("quitar-radio").hidden = false;
@@ -202,6 +223,7 @@ function armarControles(meta) {
     mapa.getCanvas().style.cursor = "crosshair";
     e.target.classList.add("esperando");
     e.target.textContent = "Haz clic en el mapa…";
+    document.getElementById("aviso-radio").hidden = false;
   };
   document.getElementById("quitar-radio").onclick = (e) => {
     filtros.radio = null;
@@ -211,14 +233,28 @@ function armarControles(meta) {
     aplicarFiltros();
   };
 
-  // Pestañas del encabezado
-  document.querySelectorAll(".boton-barra").forEach((b) => {
+  // Botones del encabezado: abren o cierran los paneles flotantes
+  document.querySelectorAll(".icono[data-panel]").forEach((b) => {
     b.onclick = () => {
-      document.querySelectorAll(".boton-barra").forEach((x) => x.classList.toggle("activo", x === b));
-      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("visible", p.id === b.dataset.panel));
-      mapa.resize();
+      const abrir = !b.classList.contains("activo");
+      document.querySelectorAll(".icono[data-panel]").forEach((x) => x.classList.toggle("activo", abrir && x === b));
+      document.querySelectorAll(".flotante").forEach((p) => p.classList.toggle("visible", abrir && p.id === b.dataset.panel));
     };
   });
+
+  // En celulares el panel de filtros parte cerrado para no tapar el mapa
+  if (window.innerWidth < 760) document.querySelector(".icono[data-panel='panel-filtros']").click();
+
+  // Pestañas del panel inferior
+  document.querySelectorAll(".pestana").forEach((b) => {
+    b.onclick = () => abrirPestana(b.dataset.pestana);
+  });
+
+  // Contraer / expandir el panel inferior (el mapa se agranda)
+  document.getElementById("plegar").onclick = () => {
+    document.getElementById("panel-inferior").classList.toggle("plegado");
+    mapa.resize();
+  };
 
   // Panel de información
   document.getElementById("meta-fecha").textContent = new Date(meta.actualizado)
@@ -232,9 +268,31 @@ function armarControles(meta) {
   ).join("");
 }
 
-// ---------- 7. Dibujar lista, gráfico, ficha y radio ----------
-function dibujarLista(visibles) {
+// ---------- 7. Dibujar cifras, lista, gráfico, ficha y radio ----------
+function dibujarCifras(visibles) {
+  const conteo = contarPorCadena(visibles);
   document.getElementById("contador").textContent = visibles.length.toLocaleString("es-CL");
+  document.getElementById("contador-turno").textContent =
+    visibles.filter((f) => f.properties.de_turno).length.toLocaleString("es-CL");
+  document.getElementById("cifras-cadenas").innerHTML = CADENAS.map((c) =>
+    `<span class="cifra-cadena"><strong style="color:${COLORES[c]}">${conteo[c].toLocaleString("es-CL")}</strong>${c}</span>`
+  ).join("");
+}
+
+function contarPorCadena(features) {
+  const conteo = Object.fromEntries(CADENAS.map((c) => [c, 0]));
+  features.forEach((f) => conteo[f.properties.cadena]++);
+  return conteo;
+}
+
+function abrirPestana(id) {
+  document.querySelectorAll(".pestana").forEach((b) => b.classList.toggle("activa", b.dataset.pestana === id));
+  document.querySelectorAll(".contenido-pestana").forEach((c) => c.classList.toggle("visible", c.id === id));
+  const panel = document.getElementById("panel-inferior");
+  if (panel.classList.contains("plegado")) { panel.classList.remove("plegado"); mapa.resize(); }
+}
+
+function dibujarLista(visibles) {
   const ordenadas = [...visibles].sort((a, b) =>
     (b.properties.de_turno - a.properties.de_turno) || a.properties.nombre.localeCompare(b.properties.nombre, "es"));
   const ul = document.getElementById("lista");
@@ -259,8 +317,7 @@ function dibujarLista(visibles) {
 }
 
 function dibujarGrafico(visibles) {
-  const conteo = Object.fromEntries(CADENAS.map((c) => [c, 0]));
-  visibles.forEach((f) => conteo[f.properties.cadena]++);
+  const conteo = contarPorCadena(visibles);
   const max = Math.max(1, ...Object.values(conteo));
   document.getElementById("barras").innerHTML = CADENAS.map((c) => `
     <div class="barra-fila">
@@ -274,22 +331,16 @@ function mostrarFicha(f) {
   const p = f.properties;
   const abierta = estaAbierta(p, horaSantiago());
   const [lng, lat] = f.geometry.coordinates;
-  const ficha = document.getElementById("ficha");
-  ficha.innerHTML = `
-    <button class="cerrar" aria-label="Cerrar">×</button>
-    <h3>${esc(p.nombre)}</h3>
-    <p><span class="punto" style="background:${COLORES[p.cadena]}"></span> ${esc(p.cadena)}
-       ${p.de_turno ? '<span class="etiqueta-turno">DE TURNO HOY</span>' : ""}</p>
-    <p>${esc(p.direccion)}, ${esc(p.comuna)}</p>
-    <p>Horario hoy: ${p.abre && p.cierra ? `${p.abre} a ${p.cierra}` : "sin información"}
-       · <span class="estado ${abierta ? "abierta" : "cerrada"}">${abierta ? "Abierta ahora" : "Cerrada ahora"}</span></p>
-    ${p.telefono ? `<p>Teléfono: <a href="tel:${esc(p.telefono)}">${esc(p.telefono)}</a></p>` : ""}
-    <p><a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}" target="_blank" rel="noopener">Cómo llegar ↗</a></p>`;
-  ficha.hidden = false;
-  ficha.querySelector(".cerrar").onclick = () => {
-    ficha.hidden = true;
-    mapa.setFilter("seleccion", ["==", ["get", "id"], ""]);
-  };
+  const dato = (titulo, valor) => `<div class="dato"><span>${titulo}</span><span>${valor}</span></div>`;
+  document.getElementById("ficha").innerHTML = `
+    <h3>${esc(p.nombre)}${p.de_turno ? '<span class="etiqueta-turno">DE TURNO HOY</span>' : ""}</h3>
+    ${dato("Cadena", `<span class="punto" style="background:${COLORES[p.cadena]}"></span> ${esc(p.cadena)}`)}
+    ${dato("Dirección", `${esc(p.direccion)}, ${esc(p.comuna)}`)}
+    ${dato("Horario hoy", p.abre && p.cierra ? `${p.abre} a ${p.cierra}` : "Sin información")}
+    ${dato("Estado", `<span class="estado ${abierta ? "abierta" : "cerrada"}">${abierta ? "Abierta ahora" : "Cerrada ahora"}</span>`)}
+    ${dato("Teléfono", p.telefono ? `<a href="tel:${esc(p.telefono)}">${esc(p.telefono)}</a>` : "Sin información")}
+    ${dato("Cómo llegar", `<a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a>`)}`;
+  abrirPestana("pestana-detalle");
   mapa.setFilter("seleccion", ["==", ["get", "id"], p.id]);
 }
 
