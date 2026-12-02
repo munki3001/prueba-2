@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Farmacias de Santiago · Mapa de turnos y horarios</title>
+  <meta name="description" content="Mapa interactivo de las farmacias de la Región Metropolitana: cadenas, horarios y farmacias de turno, con datos abiertos del MINSAL.">
+  <meta name="theme-color" content="#1f2328">
+
+  <!-- MapLibre GL: librería de mapas gratuita (no necesita API key) -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ============ ENCABEZADO ============ -->
+  <header class="barra">
+    <div>
+      <h1>Farmacias de Santiago</h1>
+      <p class="subtitulo">Cadenas, horarios y turnos en la Región Metropolitana</p>
+    </div>
+    <nav>
+      <button class="boton-barra activo" data-panel="panel-explorar">Explorar</button>
+      <button class="boton-barra" data-panel="panel-info">Información</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ PANEL LATERAL: EXPLORAR ============ -->
+    <aside id="panel-explorar" class="panel visible">
+      <section>
+        <label class="etiqueta" for="buscador">Buscar</label>
+        <input id="buscador" type="search" placeholder="Nombre, comuna o dirección…" autocomplete="off">
+      </section>
+
+      <section>
+        <div class="fila-titulo">
+          <span class="etiqueta">Cadena</span>
+          <button class="enlace" id="limpiar-cadenas">Todas</button>
+        </div>
+        <div id="filtro-cadenas" class="chips"></div>
+      </section>
+
+      <section>
+        <label class="etiqueta" for="filtro-comuna">Comuna</label>
+        <select id="filtro-comuna"><option value="">Todas las comunas</option></select>
+      </section>
+
+      <section class="interruptores">
+        <label><input type="checkbox" id="solo-turno"> Solo farmacias de turno hoy</label>
+        <label><input type="checkbox" id="solo-abiertas"> Solo abiertas ahora</label>
+      </section>
+
+      <section>
+        <div class="fila-titulo">
+          <span class="etiqueta">Radio de búsqueda</span>
+          <button class="enlace" id="quitar-radio" hidden>Quitar</button>
+        </div>
+        <button id="activar-radio" class="boton-secundario">Elegir un punto en el mapa</button>
+        <div class="fila-radio">
+          <input id="radio-metros" type="range" min="250" max="3000" step="250" value="1000">
+          <span id="radio-texto">1.000 m</span>
+        </div>
+      </section>
+
+      <section class="lista-contenedor">
+        <div class="fila-titulo">
+          <span class="etiqueta"><span id="contador">0</span> farmacias en el mapa</span>
+        </div>
+        <ul id="lista"></ul>
+      </section>
+    </aside>
+
+    <!-- ============ PANEL LATERAL: INFORMACIÓN ============ -->
+    <aside id="panel-info" class="panel">
+      <h2>Sobre este mapa</h2>
+      <dl class="datos-meta">
+        <dt>Actualizado</dt><dd id="meta-fecha">—</dd>
+        <dt>Farmacias</dt><dd id="meta-total">—</dd>
+        <dt>De turno hoy</dt><dd id="meta-turno">—</dd>
+        <dt>Comunas</dt><dd id="meta-comunas">—</dd>
+      </dl>
+      <h3>Leyenda</h3>
+      <ul id="leyenda" class="leyenda"></ul>
+      <p class="nota">Los puntos con borde negro grueso son <strong>farmacias de turno hoy</strong>.</p>
+      <h3>Fuente</h3>
+      <p class="nota">Datos abiertos del Ministerio de Salud (API pública de farmacias,
+        midas.minsal.cl).
+        Los horarios son los informados para el día de hoy. Confirma por teléfono antes de ir.</p>
+      <p class="nota">Mapa base © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>,
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
+    </aside>
+
+    <!-- ============ MAPA ============ -->
+    <div id="mapa"></div>
+
+    <!-- Ficha de la farmacia seleccionada -->
+    <article id="ficha" class="tarjeta" hidden></article>
+
+    <!-- Gráfico: farmacias por cadena en la vista actual -->
+    <section id="grafico" class="tarjeta">
+      <h3>Por cadena en esta vista</h3>
+      <div id="barras"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

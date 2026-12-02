@@ -1,0 +1,29 @@
+{
+  "actualizado": "2026-12-02T21:26:07+00:00",
+  "total": 1190,
+  "de_turno": 58,
+  "por_cadena": [
+    [
+      "Independiente / otra",
+      650
+    ],
+    [
+      "Cruz Verde",
+      245
+    ],
+    [
+      "Ahumada",
+      132
+    ],
+    [
+      "Salcobrand",
+      103
+    ],
+    [
+      "Dr. Simi",
+      60
+    ]
+  ],
+  "comunas": 50,
+  "fuente": "MINSAL - API pública de farmacias (midas.minsal.cl)"
+}
